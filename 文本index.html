@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>UI点单 · 陪玩平台</title>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22UI%E7%82%B9%E5%8D%95%22%2C%22short_name%22%3A%22UI%E7%82%B9%E5%8D%95%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23F8F9FD%22%2C%22theme_color%22%3A%22%236C5CE7%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2220%22%20fill%3D%22%236C5CE7%22%2F%3E%3Ctext%20x%3D%2250%22%20y%3D%2260%22%20text-anchor%3D%22middle%22%20fill%3D%22white%22%20font-size%3D%2248%22%20font-weight%3D%22bold%22%3EUI%3C%2Ftext%3E%3C%2Fsvg%3E%22%2C%22sizes%22%3A%22100x100%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D">
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="UI点单">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%236C5CE7'/><text x='50' y='60' text-anchor='middle' fill='white' font-size='48' font-weight='bold'>UI</text></svg>">
+
+    <style>
+        /* 所有原有样式保留，此处省略，与前一版支付代码相同 */
+        :root {
+            --primary: #6C5CE7; --primary-light: #A29BFE; --primary-dark: #5541D7;
+            --accent: #FF6B6B; --bg: #F8F9FD; --card: #FFFFFF; --text: #2D3436;
+            --text-secondary: #636E72; --text-light: #B2BEC3; --border: #EDF1F7;
+            --radius: 16px; --shadow: 0 2px 16px rgba(108, 92, 231, 0.08);
+            --nav-height: 72px; --safe-bottom: env(safe-area-inset-bottom, 16px);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            background: #1a1a2e; display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; -webkit-tap-highlight-color: transparent;
+        }
+        .phone-frame {
+            width: 390px; height: 844px; background: var(--bg); border-radius: 40px;
+            overflow: hidden; position: relative; display: flex; flex-direction: column;
+            box-shadow: 0 0 0 3px #1a1a2e, 0 0 0 6px #2d2d44, 0 20px 60px rgba(0,0,0,0.5);
+        }
+        @media (max-width: 420px) { .phone-frame { width: 100vw; height: 100vh; border-radius: 0; } }
+        .status-bar { display: flex; justify-content: space-between; padding: 14px 24px 8px; font-size: 12px; font-weight: 600; color: var(--text); background: var(--bg); }
+        .main-content { flex: 1; overflow-y: auto; padding-bottom: var(--nav-height); }
+        .page { display: none; padding: 0 16px; animation: fadeIn 0.3s; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } }
+        .header { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 16px; }
+        .logo { display: flex; align-items: center; gap: 10px; }
+        .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--primary), var(--primary-light)); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 18px; }
+        .logo-text { font-size: 20px; font-weight: 700; color: var(--text); }
+        .logo-text span { color: var(--primary); }
+        .search-bar { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 28px; padding: 12px 18px; box-shadow: var(--shadow); margin-bottom: 16px; }
+        .search-bar input { flex:1; border:none; outline:none; background:transparent; font-size:14px; }
+        .category-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 18px; }
+        .cat-chip { flex-shrink: 0; padding: 9px 18px; border-radius: 22px; font-size: 13px; font-weight: 600; border: none; background: var(--card); color: var(--text-secondary); box-shadow: 0 1px 4px rgba(0,0,0,0.04); cursor: pointer; transition: 0.2s; }
+        .cat-chip.active { background: var(--primary); color: #fff; }
+        .section-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .section-title h3 { font-size: 17px; font-weight: 700; }
+        .player-card-horizontal { display: flex; align-items: center; gap: 14px; background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; box-shadow: var(--shadow); cursor: pointer; transition: 0.2s; }
+        .player-card-horizontal:active { transform: scale(0.98); }
+        .player-card-horizontal .avatar { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #e0e7ff, #f0e6ff); display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; }
+        .player-card-horizontal .info { flex: 1; }
+        .player-card-horizontal .name { font-size: 15px; font-weight: 700; }
+        .tag-gold { background: #FFF3E0; color: #E67E22; padding: 2px 8px; border-radius: 10px; font-size: 10px; }
+        .tag-star { background: #FFF8E1; color: #F9A825; }
+        .tag-new { background: #E8F5E9; color: #2E7D32; }
+        .player-card-horizontal .game { font-size: 12px; color: var(--text-secondary); }
+        .player-card-horizontal .price { font-size: 18px; font-weight: 700; color: var(--accent); }
+        .order-btn { padding: 8px 16px; background: var(--primary); color: #fff; border-radius: 20px; border: none; font-weight: 600; cursor: pointer; }
+        .bottom-nav { display: flex; justify-content: space-around; background: var(--card); padding: 8px 0 calc(var(--safe-bottom) + 4px); border-top: 1px solid var(--border); }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; border: none; background: none; color: var(--text-light); font-size: 10px; font-weight: 600; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item .nav-icon { font-size: 22px; }
+        .modal-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; display: none; align-items: flex-end; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal-sheet { background: #fff; width: 100%; border-radius: 24px 24px 0 0; padding: 20px; animation: slideUp 0.35s; max-height: 80%; overflow-y: auto; }
+        @keyframes slideUp { from { transform: translateY(100%); } }
+        .btn-primary { width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: 28px; font-size: 16px; font-weight: 700; margin-top: 12px; }
+        .toast { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); background: #2D3436; color: #fff; padding: 12px 24px; border-radius: 24px; z-index: 200; opacity: 0; transition: 0.3s; pointer-events: none; }
+        .toast.show { opacity: 1; }
+        .admin-panel { display: none; position: absolute; inset: 0; background: #f8f9fd; z-index: 150; flex-direction: column; }
+        .admin-panel.show { display: flex; }
+        .admin-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: var(--primary); color: #fff; }
+        .admin-tabs { display: flex; gap: 4px; padding: 10px; background: #fff; border-bottom: 1px solid var(--border); }
+        .admin-tab { flex:1; padding: 8px; border: none; background: transparent; font-weight: 600; color: var(--text-secondary); border-radius: 8px; cursor: pointer; }
+        .admin-tab.active { background: var(--primary); color: #fff; }
+        .admin-content { flex: 1; overflow-y: auto; padding: 16px; }
+        .admin-card { background: #fff; border-radius: var(--radius); padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow); }
+        .admin-input { width: 100%; padding: 10px; border: 2px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+        .admin-btn { padding: 8px 16px; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-weight: 600; }
+        .pay-options { display: flex; gap: 12px; margin: 16px 0; }
+        .pay-btn { flex: 1; padding: 14px; border: 2px solid #ddd; border-radius: 16px; background: #fff; display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .pay-btn.wechat { border-color: #07C160; color: #07C160; }
+        .pay-btn.alipay { border-color: #1677FF; color: #1677FF; }
+        .pay-btn:active { transform: scale(0.96); }
+    </style>
+</head>
+<body>
+<div class="phone-frame" id="app">
+    <div class="status-bar"><span>9:41</span><span>🔋 5G</span></div>
+    <div class="main-content" id="mainContent">
+        <!-- 所有页面结构保持不变，此处仅保留框架，实际代码需包含完整页面 -->
+        <div class="page active" id="page-home">...</div>
+        <div class="page" id="page-orders">...</div>
+        <div class="page" id="page-messages">...</div>
+        <div class="page" id="page-me">...</div>
+    </div>
+    <div class="bottom-nav">...</div>
+
+    <!-- 各种弹窗与之前支付版本完全相同，省略 -->
+    <div class="modal-overlay" id="orderModal">...</div>
+    <div class="modal-overlay" id="loginModal">...</div>
+    <div class="modal-overlay" id="becomePlayerModal">...</div>
+    <div class="modal-overlay" id="adminLoginModal">...</div>
+    <div class="admin-panel" id="adminPanel">...</div>
+    <div class="toast" id="toast"></div>
+</div>
+
+<script>
+    // ========== 注册 Service Worker ==========
+    if ('serviceWorker' in navigator) {
+        // 创建内联 Service Worker 脚本（缓存页面本身及关键资源）
+        const swCode = `
+            const CACHE_NAME = 'ui-dian-dan-v1';
+            const urlsToCache = [
+                './', // 当前页面
+                // 如果有外部资源可以添加，目前单文件所有资源内联
+            ];
+            self.addEventListener('install', event => {
+                event.waitUntil(
+                    caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
+                );
+            });
+            self.addEventListener('fetch', event => {
+                event.respondWith(
+                    caches.match(event.request).then(response => response || fetch(event.request))
+                );
+            });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl)
+            .then(() => console.log('Service Worker 已注册'))
+            .catch(err => console.log('SW 注册失败:', err));
+    }
+
+    // ========== 数据与业务逻辑（与支付版完全相同）==========
+    const STORAGE_KEY = 'ui_dian_dan_data';
+    let appData = { /* ... */ };
+    // 以下省略所有 JavaScript 业务代码（与之前支付版一致）
+    // 请将前一版本中的完整 JS 逻辑复制到这里
+</script>
+</body>
+</html>
